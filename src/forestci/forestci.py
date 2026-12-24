@@ -267,7 +267,15 @@ def _centered_prediction_forest(forest, X_test, y_output=None, class_index=None)
         X_test = X_test.reshape(1, -1)
 
     if class_index is None:
-        pred = np.array([tree.predict(X_test) for tree in forest])
+        if isinstance(forest, BaseBagging):
+            # Bagging estimators can be fit on a subset of the features
+            pred = np.array([
+                estimator.predict(X_test[:, features])
+                for estimator, features in zip(forest.estimators_,
+                                               forest.estimators_features_)
+            ])
+        else:
+            pred = np.array([tree.predict(X_test) for tree in forest])
     else:
         # Binary probabilities are complements. Center one shared coordinate
         # so their variances (and inputs to the sensitive EB fit) are identical
@@ -458,6 +466,10 @@ def random_forest_error(
         new_forest.estimators_ = list(np.array(new_forest.estimators_)[random_idx])
         if hasattr(new_forest, "_seeds"):
             new_forest._seeds = new_forest._seeds[random_idx]
+        if hasattr(new_forest, "estimators_features_"):
+            new_forest.estimators_features_ = [
+                new_forest.estimators_features_[i] for i in random_idx
+            ]
 
         new_forest.n_estimators = int(n_sample)
 
