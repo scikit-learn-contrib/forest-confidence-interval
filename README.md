@@ -15,8 +15,8 @@ implemented in scikit-learn random forest regression or classification objects.
 The core functions calculate an in-bag and error bars for random forest
 objects.
 
-Version 0.9 supports scikit-learn 1.0 through 1.9, including the signature
-changes introduced in scikit-learn 1.9.
+Version 0.9.1 supports scikit-learn 1.0 through 1.10. Scikit-learn 1.10
+requires Python 3.12 or newer.
 
 This module is based on R code from Stefan Wager 
 ([`randomForestCI`](https://github.com/swager/randomForestCI) deprecated in favor of [`grf`](https://github.com/swager/grf))
@@ -169,7 +169,7 @@ python -m pytest
 ```
 
 The GitHub Actions test matrix selects the newest bugfix release from every
-scikit-learn minor series from 1.0 through 1.9. Scikit-learn 1.0–1.2 are tested
+scikit-learn minor series from 1.0 through 1.10. Scikit-learn 1.0–1.2 are tested
 on Python 3.10 because those releases do not provide Python 3.12 wheels; all
 newer series are tested on Python 3.12. A rolling `scikit-learn<2.0` job also
 tests the latest available 1.x release.

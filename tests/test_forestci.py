@@ -51,6 +51,34 @@ def test_random_forest_error():
     )
 
 
+@pytest.mark.parametrize("estimator, options", [
+    (RandomForestRegressor, {}),
+    (RandomForestClassifier, {"class_weight": "balanced"}),
+])
+@pytest.mark.parametrize("weighted", [False, True])
+def test_forest_inbag_matches_fitted_samples(estimator, options, weighted):
+    rng = np.random.RandomState(42)
+    X = rng.normal(size=(80, 4))
+    y = (X[:, 0] > 1).astype(int)
+    weights = np.repeat([0.0, 2.0], 40) if weighted else None
+    forest = estimator(
+        n_estimators=8, max_samples=0.75, random_state=42, **options
+    ).fit(X, y, sample_weight=weights)
+    if not hasattr(forest, "estimators_samples_"):
+        pytest.skip("Forest sampling records require scikit-learn 1.4 or newer")
+
+    expected = np.column_stack([
+        np.bincount(samples, minlength=len(X))
+        for samples in forest.estimators_samples_
+    ])
+    npt.assert_array_equal(fci.calc_inbag(len(X), forest), expected)
+    actual = fci.random_forest_error(forest, X.shape, X[:25], calibrate=False)
+    reference = fci.random_forest_error(
+        forest, X.shape, X[:25], inbag=expected, calibrate=False
+    )
+    npt.assert_allclose(actual, reference)
+
+
 def test_random_forest_error_multioutput():
     X = np.array([[5, 2], [5, 5], [3, 3], [6, 4], [6, 6]])
 
