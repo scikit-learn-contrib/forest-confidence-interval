@@ -11,25 +11,13 @@ from numbers import Integral
 
 import numpy as np
 
-import sklearn
 from sklearn.base import is_classifier
 from sklearn.ensemble._forest import BaseForest
 from sklearn.ensemble._forest import (_generate_sample_indices,
                                       _get_n_samples_bootstrap)
 from sklearn.ensemble._bagging import BaseBagging
-from sklearn.utils.fixes import parse_version
 
 from .calibration import calibrateEB
-
-# scikit-learn 1.9 made `sample_weight` a required argument of the private
-# helpers `_get_n_samples_bootstrap` and `_generate_sample_indices`
-# (https://github.com/scikit-learn/scikit-learn/pull/31529). Passing None
-# reproduces the previous uniform-bootstrap behavior. Compare against
-# "1.9.0.dev0" so 1.9 pre-releases (which already carry the new signature and
-# sort before the final under PEP 440) are also covered.
-_SKLEARN_GE_19 = (
-    parse_version(sklearn.__version__) >= parse_version("1.9.0.dev0")
-)
 
 __all__ = ("calc_inbag", "random_forest_error", "_bias_correction",
            "_core_computation")
@@ -39,8 +27,8 @@ def calc_inbag(n_samples, forest):
     """
     Derive samples used to create trees in scikit-learn RandomForest objects.
 
-    Recovers the samples in each tree from the random state of that tree using
-    :func:`forest._generate_sample_indices`.
+    Use the fitted ensemble's sampling records, which account for weighted
+    bootstrap draws. Older forests reconstruct uniform draws from tree seeds.
 
     Parameters
     ----------
@@ -63,41 +51,17 @@ def calc_inbag(n_samples, forest):
 
     n_trees = forest.n_estimators
     inbag = np.zeros((n_samples, n_trees))
-    sample_idx = []
-    if isinstance(forest, BaseForest):
-        if _SKLEARN_GE_19:
-            n_samples_bootstrap = _get_n_samples_bootstrap(
-                n_samples, forest.max_samples, None
+    if isinstance(forest, (BaseForest, BaseBagging)):
+        samples = getattr(forest, "estimators_samples_", None)
+        if samples is None:
+            # Forests before scikit-learn 1.4 only expose the tree seeds.
+            n_bootstrap = _get_n_samples_bootstrap(n_samples, forest.max_samples)
+            samples = (
+                _generate_sample_indices(tree.random_state, n_samples, n_bootstrap)
+                for tree in forest.estimators_
             )
-        else:
-            n_samples_bootstrap = _get_n_samples_bootstrap(
-                n_samples, forest.max_samples
-            )
-
-        for t_idx in range(n_trees):
-            random_state = forest.estimators_[t_idx].random_state
-            if _SKLEARN_GE_19:
-                sample_idx.append(
-                    _generate_sample_indices(
-                        random_state,
-                        n_samples,
-                        n_samples_bootstrap,
-                        None,
-                    )
-                )
-            else:
-                sample_idx.append(
-                    _generate_sample_indices(
-                        random_state,
-                        n_samples,
-                        n_samples_bootstrap,
-                    )
-                )
-            inbag[:, t_idx] = np.bincount(sample_idx[-1], minlength=n_samples)
-    elif isinstance(forest, BaseBagging):
-        for t_idx, estimator_sample in enumerate(forest.estimators_samples_):
-            sample_idx.append(estimator_sample)
-            inbag[:, t_idx] = np.bincount(sample_idx[-1], minlength=n_samples)
+        for t_idx, indices in enumerate(samples):
+            inbag[:, t_idx] = np.bincount(indices, minlength=n_samples)
 
     return inbag
 

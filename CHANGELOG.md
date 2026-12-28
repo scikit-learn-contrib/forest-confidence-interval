@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.1 (2026-12-28)
+
+- Use the fitted forest's bootstrap samples to calculate in-bag counts.
+  This corrects variance estimates for random forests trained with sample
+  weights or balanced class weights on scikit-learn 1.9 and newer.
+- Fix predictions and calibration for bagging estimators trained on feature
+  subsets (#136).
+- Reduce peak memory use when estimating class-probability variance (#134).
+- Add scikit-learn 1.10 to the test matrix and build the documentation on
+  Python 3.12.
+
 ## 0.9 (2026-10-03)
 
 - Add opt-in class-probability IJ variance via `class_index`, preserving binary
