@@ -124,6 +124,35 @@ def test_bagging_svr_error():
         npt.assert_equal(V_IJ_unbiased.shape[0], y_test.shape[0])
 
 
+@pytest.mark.parametrize("bootstrap_features", [False, True])
+def test_bagging_feature_subsets(bootstrap_features):
+    rng = np.random.RandomState(0)
+    X = rng.normal(size=(60, 6))
+    y = X[:, 0] + X[:, 3] ** 2
+    X_test = rng.normal(size=(25, 6))
+    bagger = BaggingRegressor(
+        n_estimators=10,
+        max_features=0.5,
+        bootstrap_features=bootstrap_features,
+        random_state=42,
+    ).fit(X, y)
+
+    pred = np.array([
+        estimator.predict(X_test[:, features])
+        for estimator, features in zip(bagger.estimators_,
+                                       bagger.estimators_features_)
+    ])
+    npt.assert_allclose(pred.mean(axis=0), bagger.predict(X_test))
+    pred_centered = fci.forestci._centered_prediction_forest(bagger, X_test)
+    npt.assert_allclose(pred_centered, (pred - pred.mean(axis=0)).T)
+
+    for calibrate in [True, False]:
+        V_IJ_unbiased = fci.random_forest_error(
+            bagger, X.shape, X_test, calibrate=calibrate
+        )
+        npt.assert_equal(V_IJ_unbiased.shape[0], X_test.shape[0])
+
+
 def test_core_computation():
     inbag_ex = np.array(
         [[1.0, 2.0, 0.0, 1.0], [1.0, 0.0, 2.0, 0.0], [1.0, 1.0, 1.0, 2.0]]
