@@ -391,6 +391,9 @@ def random_forest_error(
     if inbag is None:
         inbag = calc_inbag(X_train_shape[0], forest)
 
+    if np.asarray(inbag).dtype.kind in "biu":
+        inbag = np.asarray(inbag, dtype=float)
+
     pred_centered = _centered_prediction_forest(
         forest, X_test, y_output, class_index=class_index
     )
