@@ -10,6 +10,7 @@ import warnings
 from numbers import Integral
 
 import numpy as np
+from scipy.sparse import issparse
 
 from sklearn.base import is_classifier
 from sklearn.ensemble._forest import BaseForest
@@ -227,6 +228,10 @@ def _centered_prediction_forest(forest, X_test, y_output=None, class_index=None)
     #  shape it as (1, n_features)
     # NOTE: a single-feature set of samples needs to be provided with shape
     #       (n_samples, 1) or it will be wrongly interpreted!
+    # The ensembles fit their estimators on arrays, so convert a DataFrame
+    # as their own predict methods do. Sparse matrices are kept as they are.
+    if not issparse(X_test):
+        X_test = np.asarray(X_test)
     if len(X_test.shape) == 1:
         X_test = X_test.reshape(1, -1)
 
