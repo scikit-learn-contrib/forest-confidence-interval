@@ -12,7 +12,10 @@ from sklearn.datasets import make_classification
 from sklearn.ensemble import BaggingRegressor
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.ensemble import RandomForestRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
+from sklearn.tree import DecisionTreeRegressor
 
 
 def test_random_forest_error():
@@ -179,6 +182,27 @@ def test_bagging_feature_subsets(bootstrap_features):
             bagger, X.shape, X_test, calibrate=calibrate
         )
         npt.assert_equal(V_IJ_unbiased.shape[0], X_test.shape[0])
+
+
+def test_bagging_pipeline_calibration():
+    # A Pipeline supports len() and indexing, so np.array() of a list of
+    # pipelines is not a 1-D array of estimators
+    rng = np.random.RandomState(0)
+    X = rng.normal(size=(60, 4))
+    y = X[:, 0] + X[:, 1] ** 2
+    X_test = rng.normal(size=(25, 4))
+    bagger = BaggingRegressor(
+        make_pipeline(StandardScaler(), DecisionTreeRegressor()),
+        n_estimators=10,
+        random_state=42,
+    ).fit(X, y)
+
+    for calibrate in [True, False]:
+        V_IJ_unbiased = fci.random_forest_error(
+            bagger, X.shape, X_test, calibrate=calibrate
+        )
+        npt.assert_equal(V_IJ_unbiased.shape[0], X_test.shape[0])
+        assert np.all(np.isfinite(V_IJ_unbiased))
 
 
 def test_core_computation():

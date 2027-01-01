@@ -427,7 +427,7 @@ def random_forest_error(
         n_sample = np.ceil(n_trees / calibration_ratio)
         new_forest = copy.deepcopy(forest)
         random_idx = np.random.permutation(len(new_forest.estimators_))[: int(n_sample)]
-        new_forest.estimators_ = list(np.array(new_forest.estimators_)[random_idx])
+        new_forest.estimators_ = [new_forest.estimators_[i] for i in random_idx]
         if hasattr(new_forest, "_seeds"):
             new_forest._seeds = new_forest._seeds[random_idx]
         if hasattr(new_forest, "estimators_features_"):
